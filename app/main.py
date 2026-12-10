@@ -1,4 +1,5 @@
-
+from app.llm import generate_incident_response
+from app.agent import run_investigation
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
@@ -236,6 +237,37 @@ def health():
         "status": "healthy"
     }
 
+
+@app.post("/investigate")
+def investigate_incident(incident: Incident):
+
+    analysis = analyze_incident(incident.problem)
+
+    try:
+        investigation_report = run_investigation(
+            incident=incident.model_dump(),
+            analysis=analysis
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=str(exc)
+        ) from exc
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Investigation agent could not complete the investigation."
+        ) from exc
+
+    return {
+        "message": "DevOps investigation completed",
+        "application": incident.application,
+        "environment": incident.environment,
+        "analysis": analysis,
+        "investigation_report": investigation_report
+    }
 
 
 @app.post("/incident")
